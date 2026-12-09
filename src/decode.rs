@@ -4994,6 +4994,11 @@ pub fn rav1d_submit_frame(c: &Rav1dContext, state: &mut Rav1dState) -> Rav1dResu
     ) {
         fc.task_thread.error.store(1, Ordering::Relaxed);
         let _ = mem::take(&mut *fc.in_cdf.try_write().unwrap());
+        // VIPER-PATCH(on-error-frame-hdr): upstream's own fix (rav1d commit
+        // 6c6f463785a546dea18fd9ca0f14634c2ee0557c, pull request 1503), backported to
+        // 1.1.0: with one frame context, `rav1d_decode_frame_exit` has already
+        // cleared `frame_hdr` when a frame's decode fails, and unwrapping it here
+        // panicked inside `dav1d_send_data`, aborting the process.
         if f.frame_hdr.as_ref().is_some_and(|h| h.refresh_context != 0) {
             let _ = mem::take(&mut f.out_cdf);
         }
