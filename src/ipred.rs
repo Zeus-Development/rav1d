@@ -84,7 +84,13 @@ impl angular_ipred::Fn {
     ) {
         let dst_ptr = dst.as_mut_ptr::<BD>().cast();
         let stride = dst.stride();
-        let topleft = topleft[topleft_off..].as_ptr().cast();
+        // VIPER-PATCH(ipred-topleft-provenance): a pointer into the whole
+        // edge array, not into its tail `topleft[topleft_off..]`:
+        // `reconstruct_topleft` steps back `topleft_off` pixels from it to
+        // the array's start, outside the tail's provenance, which Stacked
+        // Borrows reports as undefined behaviour.
+        assert!(topleft_off <= topleft.len());
+        let topleft = topleft.as_ptr().wrapping_add(topleft_off).cast();
         let bd = bd.into_c();
         let dst = FFISafe::new(&dst);
         // SAFETY: Fallbacks are safe; asm is supposed to do the same, where the fallbacks are:
@@ -169,7 +175,13 @@ impl cfl_pred::Fn {
     ) {
         let dst_ptr = dst.as_mut_ptr::<BD>().cast();
         let stride = dst.stride();
-        let topleft = topleft[topleft_off..].as_ptr().cast();
+        // VIPER-PATCH(ipred-topleft-provenance): a pointer into the whole
+        // edge array, not into its tail `topleft[topleft_off..]`:
+        // `reconstruct_topleft` steps back `topleft_off` pixels from it to
+        // the array's start, outside the tail's provenance, which Stacked
+        // Borrows reports as undefined behaviour.
+        assert!(topleft_off <= topleft.len());
+        let topleft = topleft.as_ptr().wrapping_add(topleft_off).cast();
         let bd = bd.into_c();
         let dst = FFISafe::new(&dst);
         // SAFETY: Fallback `fn cfl_pred` is safe; asm is supposed to do the same.
