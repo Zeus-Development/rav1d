@@ -30,7 +30,9 @@ Branch: viper/rav1d-1.1.0
   fixes upstream has merged, backported with their author and message
   unchanged, each followed by the commit that adds its marker, and fixes of
   Viper's own for defects reported upstream, each one commit whose message
-  starts with its marker and whose ledger row names the report. A patch is
+  starts with its marker and whose ledger row names the report (or says
+  "report pending (owner)" while the report waits for the owner's
+  decision). A patch is
   dropped when a crates.io release has its fix (or upstream's own fix of
   the same defect), and the fork goes with the last of them.
 - **Licences.** rav1d is BSD-2-Clause (`COPYING`, copyright VideoLAN, the
@@ -44,6 +46,7 @@ Branch: viper/rav1d-1.1.0
 | on-error-frame-hdr | commit 6c6f463785a546dea18fd9ca0f14634c2ee0557c (pull request 1503, merged 2026-10-12) | `src/decode.rs` | `viper-avif` `a_frame_whose_decode_fails_is_a_decode_error` |
 | data-wrap-provenance | Viper's own; reported as https://github.com/memorysafety/rav1d/issues/1528 | `src/lib.rs` | `viper-avif`'s library tests under Miri's Stacked Borrows |
 | ipred-topleft-provenance | Viper's own; reported as https://github.com/memorysafety/rav1d/issues/1529 | `src/ipred.rs` | `viper-avif`'s library tests under Miri's Stacked Borrows |
+| golomb-wrapping | Viper's own; report pending (owner) | `src/recon.rs` | `viper-avif` `a_golomb_code_of_32_zero_bits_is_no_panic` |
 
 ## on-error-frame-hdr
 
@@ -75,3 +78,19 @@ behaviour under Miri's Stacked Borrows on every intra-predicted block (Tree
 Borrows accepts it). Both now pass `topleft.as_ptr().wrapping_add(topleft_off)`,
 with the bounds check kept. Licence: BSD-2-Clause, Viper's change to an
 upstream file.
+
+## golomb-wrapping
+
+`read_golomb` reads up to 32 zero bits, then as many bits again into `val`,
+which starts at 1, and returns `val - 1`. After 32 zero bits the leading 1
+has been shifted out of the `u32`, so `val` is 0 when the bits read are all
+zero, and `val - 1` underflows. dav1d's C does this in unsigned arithmetic,
+which wraps to `UINT_MAX`, and so does a build of rav1d without overflow
+checks. A build with them (Viper's fuzz builds, and debug and test builds)
+panicked inside the `extern "C"` `dav1d_send_data` and `dav1d_get_picture`,
+which cannot unwind, so the process aborted on corrupt AV1 data: Viper's
+`av1_stream` fuzz target found 12 such inputs in 30 minutes
+(FUZZ-AV1-STREAM-1). The patch is `val.wrapping_sub(1)`, dav1d's semantics,
+so a build without overflow checks compiles to the same code. Its upstream
+report waits for the owner's decision. Licence: BSD-2-Clause, Viper's change
+to an upstream file.
