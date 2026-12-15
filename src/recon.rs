@@ -200,7 +200,12 @@ fn read_golomb(msac: &mut MsacContext) -> u32 {
         val = (val << 1) + rav1d_msac_decode_bool_equi(msac) as u32;
     }
 
-    val - 1
+    // VIPER-PATCH(golomb-wrapping): after 32 zero bits the leading 1 has
+    // been shifted out, so `val` may be 0; dav1d's unsigned arithmetic wraps
+    // there (`val - 1` is `UINT_MAX`), as a build without overflow checks
+    // does, where one with them panicked inside the `extern "C"` API, which
+    // cannot unwind (Viper's FUZZ-AV1-STREAM-1 fuzz target).
+    val.wrapping_sub(1)
 }
 
 trait ReadInt {
